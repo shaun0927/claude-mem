@@ -271,7 +271,7 @@ export class SessionRoutes extends BaseRouteHandler {
 
         const sessionDbId = session.sessionDbId;
         this.spawnInProgress.delete(sessionDbId);
-        const wasAborted = session.abortController.signal.aborted;
+        const wasAborted = myController.signal.aborted;
 
         if (wasAborted) {
           logger.info('SESSION', `Generator aborted`, { sessionId: sessionDbId });
