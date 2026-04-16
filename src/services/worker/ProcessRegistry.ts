@@ -402,8 +402,9 @@ export function createPidCapturingSpawn(sessionDbId: number) {
 
       if (exited) {
         unregisterProcess(existing.pid);
+      } else {
+        throw new Error(`Existing process ${existing.pid} for session ${sessionDbId} is still exiting; retry spawn after exit`);
       }
-      // If still alive, the 'exit' handler (line ~440) will unregister it.
     }
 
     getSupervisor().assertCanSpawn('claude sdk');
