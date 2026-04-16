@@ -61,4 +61,40 @@ describe('ProcessRegistry replacement spawn overlap guard', () => {
     await Bun.sleep(300);
     expect(getActiveCount()).toBe(0);
   });
+
+  it('allows a retry after the previous process has fully exited', async () => {
+    const sessionId = 778;
+
+    const oldProc = spawn(process.execPath, [
+      '-e',
+      "process.on('SIGTERM',()=>setTimeout(()=>process.exit(0),120)); setInterval(()=>{},1000);",
+    ]);
+    expect(oldProc.pid).toBeDefined();
+
+    registerProcess(oldProc.pid!, sessionId, oldProc as any);
+    oldProc.on('exit', () => unregisterProcess(oldProc.pid!));
+
+    const spawnFn = createPidCapturingSpawn(sessionId);
+
+    expect(() => spawnFn({
+      command: process.execPath,
+      args: ['-e', 'setTimeout(()=>process.exit(0),500)'],
+      env: process.env,
+    })).toThrow(/still exiting; retry spawn after exit/);
+
+    await Bun.sleep(250);
+    expect(getActiveCount()).toBe(0);
+
+    const replacement = spawnFn({
+      command: process.execPath,
+      args: ['-e', 'setTimeout(()=>process.exit(0),40)'],
+      env: process.env,
+    });
+
+    expect(getActiveCount()).toBe(1);
+
+    await Bun.sleep(120);
+    expect(replacement.exitCode).not.toBeNull();
+    expect(getActiveCount()).toBe(0);
+  });
 });
