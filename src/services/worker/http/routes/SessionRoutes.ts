@@ -226,6 +226,19 @@ export class SessionRoutes extends BaseRouteHandler {
 
         const errorMsg = error instanceof Error ? error.message : String(error);
 
+        // Retryable spawn guard: when ProcessRegistry refuses to start a
+        // replacement because the prior session process is still exiting,
+        // keep the pending queue intact and let the existing crash-recovery
+        // path retry after backoff.
+        if (errorMsg.includes('is still exiting; retry spawn after exit')) {
+          logger.info('SESSION', 'Generator spawn deferred until prior session process exits', {
+            sessionId: session.sessionDbId,
+            provider,
+            error: errorMsg
+          });
+          return;
+        }
+
         // Treat SIGTERM (exit code 143) as intentional termination, not a crash.
         // When a subprocess is killed externally, abort the controller to prevent
         // crash recovery from immediately respawning the process (Issue #1590).
